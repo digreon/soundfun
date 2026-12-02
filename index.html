@@ -461,7 +461,7 @@ function drumHit(ti, pi, vel, time) {
   if (pd.sample && samples[pd.sample]) {
     const b = samples[pd.sample].buf, src = ctx.createBufferSource(); src.buffer = b; src.playbackRate.value = tf;
     const st = pd.start * b.duration, len = Math.max(.01, (pd.end - pd.start) * b.duration), L = len / tf * Math.min(1, pd.decay * 2);
-    const a = ctx.createGain(); a.gain.setValueAtTime(g, time); a.gain.setTargetAtTime(0, time + L * .7, Math.max(.004, L * .1));
+    const a = ctx.createGain(); a.gain.setValueAtTime(g, time); if (pd.decay < .49) a.gain.setTargetAtTime(0, time + L * .7, Math.max(.004, L * .1));
     if (tone < .98) { const fl = flt('lowpass', 150 * Math.pow(2, tone * 7)); src.connect(fl); fl.connect(a); } else src.connect(a);
     a.connect(bus); src.start(time, st, len); src.onended = () => a.disconnect(); return;
   }
@@ -934,7 +934,7 @@ function buildCtx() {
     add('CLEAR ALL', () => { pushUndo(); scene().tr = [0, 1, 2, 3].map(emptySteps); dirty(); uiDirty = true; toast('Сцена очищена (UNDO вернёт)'); });
     add('METRO', () => { S.metro = !S.metro; dirty(); uiDirty = true; }, S.metro ? 'on' : '');
   } else if (ui.mode === 'sample' && curPage() === 2) {
-    add('EXPORT LIBRARY', packExport, 'on'); add('IMPORT LIBRARY', () => $('#filepack').click(), 'on');
+    add('EXPORT LIBRARY', packExport, 'on'); add('IMPORT LIBRARY', () => $('#filepack').click(), 'on'); if (libIds().length) add('CLEAR LIBRARY', packClear, 'red');
   } else if (ui.mode === 'sample' && curPage() === 1) {
     add('+ FILES', () => $('#filelib').click(), 'on'); add('+ FOLDER', () => $('#filedir').click(), 'on'); add('+ KIT', () => $('#filekit').click(), 'on');
     if (libIds().length) { add('▶', previewWork); add('→ KEYS', toKeys); add('→ PAD ' + (ui.pad + 1), toPad); add('DEL', libDelete, 'red'); }
@@ -1007,7 +1007,7 @@ function drawPick(R, tr) {
 function kitSave() {
   const tr = trk(), cur = typeof tr.kit === 'string' ? S.userKits[+tr.kit.slice(1)] : null;
   const pads = tr.pads.map((p, i) => p.sample ? { id: p.sample, start: p.start, end: p.end, label: CATN[(LIB[p.sample] || {}).cat] && LIB[p.sample].cat !== 'other' ? CATN[LIB[p.sample].cat] : 'PAD ' + (i + 1) } : cur && cur.pads[i] ? Object.assign({}, cur.pads[i]) : null);
-  let n = 1; while (S.userKits.some(k => k.name === 'MY KIT ' + n)) n++; const name = 'MY KIT ' + n; S.userKits.push({ name, pads }); tr.kit = 'u' + (S.userKits.length - 1); tr.pads.forEach(p => { p.sample = null; });
+  let n = 1; while (S.userKits.some(k => k.name === 'MY KIT ' + n)) n++; const name = 'MY KIT ' + n; S.userKits.push({ name, pads }); tr.kit = 'u' + (S.userKits.length - 1); tr.pads.forEach(p => { p.sample = null; p.tone = .5; });
   keysSig = ''; dirty(); uiDirty = true; toast('Сохранён набор «' + name + '»: ' + pads.filter(Boolean).length + ' из 8 пэдов');
 }
 // ----- whole library as one file, to move it between devices -----
@@ -1017,6 +1017,14 @@ function drawPack(R) {
   txt(ids.length + ' ЗВУКОВ · ' + S.userKits.length + ' НАБОРОВ · ≈ ' + Math.max(1, Math.round(sec * 44100 * 2 / 1e6)) + ' МБ', R.x + 14, R.y + 26, '#fff', 15);
   const keys = CATS.concat(['mel', 'vox', 'fx']).filter(c => cnt[c]), cw = (R.w - 28) / 6; keys.forEach((c, i) => { const x = R.x + 14 + (i % 6) * cw, y = R.y + 56 + Math.floor(i / 6) * 36; txt(CATN[c], x, y, '#8a8a92', 10); txt(cnt[c] + '', x, y + 18, COL[i % 4], 16); });
   txt('EXPORT — вся библиотека и наборы одним файлом · IMPORT — открыть такой файл на другом устройстве', R.x + 14, R.y + R.h - 12, '#8a8a92', 10, 'left', false);
+}
+let pclrT = 0;
+function packClear() {
+  const now = Date.now(); if (now - pclrT > 3000) { pclrT = now; toast('Нажми CLEAR LIBRARY ещё раз: удалятся все звуки библиотеки и свои наборы'); return; } pclrT = 0;
+  try { for (const st of ['s', 'm']) db.transaction(st, 'readwrite').objectStore(st).clear(); } catch (e) { }
+  Object.keys(LIB).forEach(id => { delete LIB[id]; delete samples[id]; }); S.userKits = [];
+  S.tracks.forEach(t => { if (typeof t.kit === 'string') t.kit = 3; t.sampler.sample = null; t.pads.forEach(p => { p.sample = null; p.tone = .5; }); });
+  W.buf = null; W.libId = null; ui.libSel = 0; ui.libTop = 0; keysSig = ctxSig = ''; dirty(); uiDirty = true; toast('Библиотека очищена');
 }
 let packing = false;
 async function packExport() {
@@ -1056,7 +1064,7 @@ function allHits(d, sr, max) {
     out.push([s, Math.max(s + w, e)]); if (e >= d.length) break; pos = e + w * 3; }
   return out;
 }
-function normBuf(d, sr, fade) { let pk = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; } if (pk < .0005) return null; const g = .92 / pk, fl = fade ? Math.min(d.length, Math.floor(sr * .015)) : 0, nb = ctx.createBuffer(1, Math.max(1, d.length), sr), ch = nb.getChannelData(0); for (let i = 0; i < d.length; i++) ch[i] = d[i] * g; for (let i = 0; i < fl; i++) ch[d.length - 1 - i] *= i / fl; return nb; }
+function normBuf(d, sr, fade) { let pk = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; } if (pk < .0005) return null; const g = pk > .97 ? .97 / pk : pk < .25 ? .25 / pk : 1, fl = fade ? Math.min(d.length, Math.floor(sr * .015)) : 0, nb = ctx.createBuffer(1, Math.max(1, d.length), sr), ch = nb.getChannelData(0); for (let i = 0; i < d.length; i++) ch[i] = d[i] * g; for (let i = 0; i < fl; i++) ch[d.length - 1 - i] *= i / fl; return nb; }
 let importing = false;
 async function libImport(files) {
   if (importing) return; let list = files.filter(f => AUD.test(f.name)).map(f => ({ f, path: f.webkitRelativePath || f.name })); const seen = list.length;
@@ -1132,7 +1140,7 @@ async function kitDecode(f, cls) {
   for (let i = 0; i < n; i++) d[i] = (c0[i] + c1[i]) * .5;
   if (n / sr > 2.5 && cls !== 'cym' && cls !== 'other') { const [a, e] = firstHit(d, sr); if (e < n) { d = d.slice(a, e); cut = true; } }
   let pk = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; } if (pk < .0005) return null;
-  const g = .92 / pk, fl = cut ? Math.min(d.length, Math.floor(sr * .015)) : 0; for (let i = 0; i < d.length; i++) d[i] *= g; for (let i = 0; i < fl; i++) d[d.length - 1 - i] *= i / fl;
+  const g = pk > .97 ? .97 / pk : pk < .25 ? .25 / pk : 1, fl = cut ? Math.min(d.length, Math.floor(sr * .015)) : 0; for (let i = 0; i < d.length; i++) d[i] *= g; for (let i = 0; i < fl; i++) d[d.length - 1 - i] *= i / fl;
   const nb = ctx.createBuffer(1, d.length, sr); nb.getChannelData(0).set(d); return nb;
 }
 async function kitAdd(files) {
@@ -1146,7 +1154,7 @@ async function kitAdd(files) {
   for (let i = 0; i < 8; i++) { const f = pick[i]; if (!f) { pads.push(null); continue; } const cls = kitClass(f.name);
     try { const nb = await kitDecode(f, cls); if (!nb) { pads.push(null); continue; } const id = addSample(nb, f.name.replace(/\.[^.]+$/, '').slice(0, 22).toUpperCase()); pads.push({ id, start: 0, end: 1, label: i === 4 && cls === 'hat' ? 'HAT 2' : kitLabel(f.name, cls) }); ok++; } catch (e) { pads.push(null); } }
   if (!ok) { toast('Не удалось прочитать ни одного файла'); return; }
-  const name = kitTitle(files.map(f => f.name)); S.userKits.push({ name, pads }); const tr = S.tracks[ti]; tr.kit = 'u' + (S.userKits.length - 1); tr.pads.forEach(p => { p.sample = null; });
+  const name = kitTitle(files.map(f => f.name)); S.userKits.push({ name, pads }); const tr = S.tracks[ti]; tr.kit = 'u' + (S.userKits.length - 1); tr.pads.forEach(p => { p.sample = null; p.tone = .5; });
   ui.track = ti; ui.mode = 'sound'; ui.pg.sound = 0; keysSig = ''; dirty(); uiDirty = true; toast('Набор «' + name + '»: ' + ok + ' из 8 пэдов' + (files.length > 8 ? ' · выбрано из ' + files.length + ' файлов' : ''));
 }
 let kdelT = 0;
