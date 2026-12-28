@@ -25,7 +25,7 @@ h1,h2{font-family:"Amatic SC","Balsamiq Sans",sans-serif;font-weight:700;margin:
 button,input{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-.btn,.pp{background:var(--paper);border:2px solid var(--ink);border-radius:var(--w);padding:6px 16px;font-weight:700}
+.btn,.pp{color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--w);padding:6px 16px;font-weight:700}
 .btn{background:var(--sun);font-size:20px;padding:10px 26px}
 img{max-width:100%;-webkit-user-drag:none}
 [hidden]{display:none!important}
@@ -40,6 +40,7 @@ img{max-width:100%;-webkit-user-drag:none}
 .top{position:relative;text-align:center;padding:14px 16px 0}
 .top h1{font-size:clamp(50px,15.5vw,84px);text-shadow:0 2px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink),0 -2px 0 var(--ink),0 5px 0 #33251f70}
 #count{display:inline-block;margin:6px 0 0;transform:rotate(-1.5deg);color:var(--ink);font-weight:400;padding:3px 14px}
+#mus{position:absolute;right:10px;top:132px;font-size:14px;font-weight:400;padding:2px 11px;transform:rotate(1.5deg);z-index:2}@media(min-width:700px){#mus{top:14px}}
 #snow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .fl{position:absolute;left:0;right:0;top:-100%;height:200%;animation:fall 16s linear infinite}.fl.b{animation-duration:27s;opacity:.7}
 .fl i{position:absolute;border-radius:50%;background:#fff}
@@ -79,6 +80,7 @@ img{max-width:100%;-webkit-user-drag:none}
 <main id="hall">
  <div class="hero"><div class="sky"></div><div id="snow"></div>
   <div class="top"><h1>Новогодняя кухня</h1><p id="count" class="pp">Готовим стол вместе</p></div>
+  <button id="mus" class="pp">Музыка: да</button>
   <div id="who"></div></div>
  <div class="rib"></div>
  <div class="cloth">
@@ -157,7 +159,17 @@ function merge(s){
   m[k][2].forEach((v,i)=>{if(v>a[2][i]){a[2][i]=v;ch=true}});if(k!==me&&(a[0]!==m[k][0]||a[1]!==m[k][1])&&s.by===k){a[0]=m[k][0];a[1]=m[k][1];ch=true}}
  if(ch){dirty=true;save();changed()}}
 /* ---------- звук ---------- */
-let ac;const snd=(f,d=.07,ty='triangle',v=.12)=>{if(!sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=ty;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*.55,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}catch{}};
+let ac,music=LS.g('nykm')!==0,mg=null,mload=0;
+const ctx=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running'&&ac.state!=='closed'&&!document.hidden)ac.resume().catch(()=>{});return ac};
+/* фоновая музыка: ровно 42 такта, петля без шва (по краям файла лежит запас в четверть секунды) */
+const LOOP=83.9664;
+const vol=()=>{if(mg)mg.gain.setTargetAtTime(music&&sound?.34:0,ac.currentTime,.12)};
+async function tune(){if(!music||!sound)return vol();try{ctx();if(mg)return vol();if(mload)return;mload=1;const b=await(await fetch('art/music.mp3')).arrayBuffer(),d=await new Promise((y,n)=>ac.decodeAudioData(b,y,n));
+ const s=ac.createBufferSource();mg=ac.createGain();mg.gain.value=0;s.buffer=d;s.loop=true;s.loopStart=.15;s.loopEnd=.15+LOOP;s.connect(mg).connect(ac.destination);s.start(0,.25);vol()}catch{mg=null;mload=0}}
+for(const e of['pointerup','touchend','click','keydown'])addEventListener(e,tune,true);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ctx()});
+const labels=()=>{$('mus').textContent='Музыка: '+(music&&sound?'да':'нет');$('snd').textContent='Звук: '+(sound?'да':'нет')};
+const snd=(f,d=.07,ty='triangle',v=.12)=>{if(!sound)return;try{ctx();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=ty;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*.55,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}catch{}};
 const TONE={chop:[190,.06,'square',.06],grate:[900,.05,'sawtooth',.025],spread:[330,.09,'sine',.09],drop:[700,.06,'sine',.12],mix:[260,.1,'sine',.1],peel:[480,.08,'triangle',.1],shake:[150,.07,'triangle',.14],pour:[560,.16,'sine',.1]};
 const fan=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>snd(f,.3,'triangle',.13),i*110));
 /* ---------- картинки ---------- */
@@ -270,7 +282,7 @@ function bub(a,s,y){c.font='19px "Balsamiq Sans",sans-serif';c.textAlign='left';
 let run=false;function loop(){if(run)return;run=true;const f=()=>{if(cur<0){run=false;return}try{if(W>0)draw()}catch(e){console.error(e)}requestAnimationFrame(f)};requestAnimationFrame(f)}
 /* ---------- кнопки ---------- */
 $('back').onclick=$('next').onclick=()=>{leave();if(D.every(dfull))$('hall').scrollTo(0,$('feast').offsetTop-20)};
-$('snd').onclick=()=>{sound=!sound;$('snd').textContent='Звук: '+(sound?'да':'нет')};
+$('snd').onclick=()=>{sound=!sound;labels();tune()};$('mus').onclick=()=>{music=!(music&&sound);if(music)sound=true;LS.s('nykm',music?1:0);labels();tune()};labels();
 $('cast').append(...ORD.map(i=>{const b=el('button');b.append(img(i),el('span','',WHO[i]),el('small'));b.onclick=()=>{av=i;nick=WHO[i];look();mine();who();dirty=true;save();snd(420+i*50,.1)};return b}));
 const look=()=>{[...$('cast').children].forEach((b,i)=>b.setAttribute('aria-pressed',!!nick&&ORD[i]===av));$('ask').textContent=nick?'Вы на кухне: '+nick:'Кто вы?'};
 $('invite').onclick=async()=>{const u=location.href.split('#')[0];try{if(navigator.share)await navigator.share({title:'Новогодняя кухня',text:'Заходи резать салаты!',url:u});else{await navigator.clipboard.writeText(u);$('invite').textContent='Ссылка скопирована';setTimeout(()=>$('invite').textContent='Позвать гостей',2500)}}catch{}};
