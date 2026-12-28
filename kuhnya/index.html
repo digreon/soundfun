@@ -109,6 +109,7 @@ img{max-width:100%;-webkit-user-drag:none}
 .tk .h{position:absolute;top:-6px;right:-4px;display:flex}.tk .h img{width:30px;height:36px;object-fit:contain;margin-left:-12px}
 #say{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #say button{font-size:15px;font-weight:400}
+#phr button{background:#fffaf0;font-size:17px;font-weight:700;padding:6px 16px;box-shadow:0 3px 0 #33251f55}
 #done{position:absolute;inset:auto 0 14px;text-align:center;pointer-events:none}
 #done h2{display:table;margin:0 auto 10px;font-size:44px;background:var(--paper);border:2px solid var(--ink);border-radius:var(--w);padding:4px 20px 6px;color:var(--red);transform:rotate(-1.5deg)}#done button{pointer-events:auto}
 </style>
@@ -287,7 +288,7 @@ $('cast').append(...ORD.map(i=>{const b=el('button');b.append(img(i),el('span','
 const look=()=>{[...$('cast').children].forEach((b,i)=>b.setAttribute('aria-pressed',!!nick&&ORD[i]===av));$('ask').textContent=nick?'Вы на кухне: '+nick:'Кто вы?'};
 $('invite').onclick=async()=>{const u=location.href.split('#')[0];try{if(navigator.share)await navigator.share({title:'Новогодняя кухня',text:'Заходи резать салаты!',url:u});else{await navigator.clipboard.writeText(u);$('invite').textContent='Ссылка скопирована';setTimeout(()=>$('invite').textContent='Позвать гостей',2500)}}catch{}};
 let sure=0;$('again').onclick=()=>{if(Date.now()-sure>4000){sure=Date.now();$('again').textContent='Точно? Стол очистится у всех';setTimeout(()=>$('again').textContent='Накрыть новый стол',4000);return}sure=0;S={e:S.e+1,m:{}};cuts={};mine();dirty=true;save();hall();$('again').textContent='Накрыть новый стол';$('hall').scrollTo(0,0)};
-$('phr').style.cssText='display:flex;flex-direction:column;gap:6px;align-items:flex-end';$('phr').append(...SAY.map((s,i)=>{const b=el('button','',s);b.onclick=()=>{shout={i,t:performance.now(),k:Math.floor(Math.random()*1e9)};$('phr').hidden=true;dirty=true;snd(620,.15,'sine')};return b}));$('sayb').onclick=()=>$('phr').hidden=!$('phr').hidden;
+$('phr').style.cssText='display:flex;flex-direction:column;gap:6px;align-items:flex-end';$('phr').append(...SAY.map((s,i)=>{const b=el('button','pp',s);b.onclick=()=>{shout={i,t:performance.now(),k:Math.floor(Math.random()*1e9)};$('phr').hidden=true;dirty=true;snd(620,.15,'sine')};return b}));$('sayb').onclick=()=>$('phr').hidden=!$('phr').hidden;
 /* ---------- общая кухня ---------- */
 function push(){if(!room||!dirty)return;dirty=false;const p=[...ptr.values()][0],ids=Object.keys(S.m).filter(k=>k===me||S.m[k][2].some(v=>v)).slice(0,24),m={};ids.forEach(k=>m[k]=S.m[k]);
  room.presence({n:nick||null,a:av,d:cur,t:task?task.i:-1,x:p?Math.round(p.x):null,y:p?Math.round(p.y):null,r:shout?[shout.i,shout.k]:null,s:{e:S.e,by:me,m}}).catch(()=>{})}
