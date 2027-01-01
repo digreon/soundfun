@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Здоровья в Новом году! Потряси шарик</title>
+<meta name="description" content="Новогодний снежный шар: потряси, и пойдёт снег.">
+<meta property="og:title" content="Потряси новогодний шарик ❄️">
+<meta property="og:description" content="Внутри снег, музыка и пожелание на 2027 год">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://digreon.github.io/soundfun/shar/">
+<meta property="og:image" content="https://digreon.github.io/soundfun/shar/preview.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#120d16">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❄️</text></svg>">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#120d16;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+body{font-family:Georgia,"Times New Roman",serif;color:#fff4dc;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.hold{cursor:grabbing}
+#wish{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 68px);padding:0 24px;text-align:center;font-size:clamp(22px,6.2vw,34px);line-height:1.25;text-wrap:balance;text-shadow:0 2px 14px #000,0 0 3px #000;pointer-events:none;transition:opacity .6s}
+#music{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 14px);min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #ffe2a066;background:#1d1420cc;color:#ffe9bd;font:16px Georgia,serif;cursor:pointer}
+#music[aria-pressed=false]{opacity:.65;text-decoration:line-through}
+#music:focus-visible{outline:3px solid #ffd27a}
+@media (max-height:520px){#wish{right:auto;width:30vw;top:30%;font-size:20px;padding:0 0 0 20px;text-align:left}}
+</style></head><body>
+<canvas id="c" role="img" aria-label="Снежный шар. Потяните его или нажмите пробел, чтобы потрясти"></canvas>
+<div id="wish" aria-live="polite">Потряси шарик</div>
+<button id="music" aria-pressed="true">Музыка</button>
+<audio id="a" src="music.mp3" loop preload="auto"></audio>
+<script>
+'use strict';
+const TOP=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,481,473,469,469,468,469,451,450,449,448,448,431,422,422,319,309,301,295,290,286,283,281,279,278,277,277,276,275,273,271,269,136,133,128,107,100,97,95,86,73,72,70,68,66,63,62,61,59,56,51,48,48,50,51,51,48,47,48,50,47,45,45,46,48,53,54,58,60,61,62,66,69,73,77,81,86,89,91,101,112,115,119,122,141,144,169,243,243,243,243,243,243,244,244,244,244,244,244,245,245,247,248,251,253,257,261,266,271,280,291,320,335,339,348,354,400,400,400,401,401,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+const WISHES=['Здоровья в Новом году!','Пусть год будет лёгким, как этот снег','Пусть дома будет тепло, а на душе спокойно','Крепких объятий и крепкого сна','Смеха до слёз, и других слёз не надо','Пусть всё нужное приходит вовремя','Больше дороги, моря и хороших людей','Пусть всё, что затеяно, получится','Денег больше, чем снега в этом шаре','Пусть чудеса случаются по будням','Вкусной еды и времени её не спеша съесть','С Новым 2027 годом!'];
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),wishEl=$('wish'),au=$('a'),mb=$('music');
+const img=s=>{const i=new Image;i.src=s;return i},globe=img('globe.webp'),front=img('front.webp');
+const CX=353,CY=322,RG=306,PX=360,PY=700; // image coordinates: glass centre, glass radius, pivot at the stand
+let W,H,D,S,OX,OY,bg;
+function rnd(a,b){return a+Math.random()*(b-a)}
+function resize(){
+  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;
+  const land=H<=520;
+  S=Math.min(W*.96/720,(H-(land?16:190))/718,1.15);
+  OX=W/2;OY=land?H-8-18*S:Math.min(H-34-18*S,(H+190)/2+718*S/2-18*S);
+  paintBg();
+}
+function paintBg(){
+  let q=7;const r=()=>{q=(q*16807)%2147483647;return q/2147483647};
+  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const b=bg.getContext('2d');b.scale(D,D);
+  const hz=OY-170*S;
+  let l=b.createLinearGradient(0,0,0,hz);l.addColorStop(0,'#0c0913');l.addColorStop(1,'#33211f');b.fillStyle=l;b.fillRect(0,0,W,hz+2);
+  // firs out of focus
+  for(let i=0;i<9;i++){const x=W*(i+.2+r()*.6)/9,h=(.35+r()*.5)*hz,w=h*.34;const k=b.createLinearGradient(x-w,0,x+w,0);k.addColorStop(0,'#16221d00');k.addColorStop(.5,'#16221dee');k.addColorStop(1,'#16221d00');b.fillStyle=k;b.beginPath();b.moveTo(x,hz-h);b.lineTo(x+w,hz+4);b.lineTo(x-w,hz+4);b.fill()}
+  // garland lights
+  b.globalCompositeOperation='lighter';
+  const n=Math.round(W*hz/5200);
+  for(let i=0;i<n;i++){const x=r()*W,y=Math.pow(r(),.8)*hz,z=4+r()*13,a=.12+r()*.4,c=r()<.14?'235,70,50':r()<.5?'255,190,90':'255,160,50';
+    const k=b.createRadialGradient(x,y,0,x,y,z);k.addColorStop(0,`rgba(${c},${a*.75})`);k.addColorStop(.82,`rgba(${c},${a})`);k.addColorStop(1,`rgba(${c},0)`);b.fillStyle=k;b.fillRect(x-z,y-z,2*z,2*z)}
+  b.globalCompositeOperation='source-over';
+  l=b.createLinearGradient(0,hz-26,0,H);l.addColorStop(0,'#8f8fab00');l.addColorStop(26/(H-hz+26),'#9c9bb8');l.addColorStop(.6,'#c9c6d8');l.addColorStop(1,'#8d8ba6');b.fillStyle=l;b.fillRect(0,hz-26,W,H);
+  for(let i=0;i<W*(H-hz)/260;i++){const y=hz+r()*(H-hz),p=(y-hz)/(H-hz);b.fillStyle=r()<.5?`rgba(255,255,255,${.1+.4*p*r()})`:`rgba(90,88,125,${.25*p*r()})`;b.beginPath();b.arc(r()*W,y,.6+2*p*r(),0,7);b.fill()}
+}
+// flakes live in image coordinates, inside the glass
+const N=620,F=[];
+const sprite=document.createElement('canvas');sprite.width=sprite.height=32;{const s=sprite.getContext('2d'),k=s.createRadialGradient(16,16,0,16,16,16);k.addColorStop(0,'#fff');k.addColorStop(.45,'rgba(255,255,255,.92)');k.addColorStop(1,'rgba(255,255,255,0)');s.fillStyle=k;s.fillRect(0,0,32,32)}
+const star=document.createElement('canvas');star.width=star.height=48;{const s=star.getContext('2d');s.translate(24,24);s.strokeStyle='#fff';s.lineWidth=2.6;s.lineCap='round';for(let i=0;i<6;i++){s.rotate(Math.PI/3);s.beginPath();s.moveTo(0,0);s.lineTo(0,-20);s.moveTo(0,-11);s.lineTo(-6,-17);s.moveTo(0,-11);s.lineTo(6,-17);s.stroke()}}
+const floorY=(x,z)=>484+z*22-Math.abs(x-CX)*.02;
+for(let i=0;i<N;i++){const z=Math.random();const f={z,x:0,y:0,vx:0,vy:0,r:1.3+z*2.6+(Math.random()<.06?1.6:0),star:Math.random()<.07,a:rnd(0,7),va:rnd(-1.5,1.5),ph:rnd(0,7),fall:rnd(34,62)*(.75+z*.5),rest:0,cling:Math.random()<.5};
+  const t=rnd(0,6.3),q=Math.sqrt(Math.random())*RG;f.x=CX+Math.cos(t)*q;f.y=CY+Math.sin(t)*q;if(f.y>470)f.y=rnd(60,400);F.push(f)}
+// globe motion: a spring pulled by finger, tap or phone
+const G={x:0,y:0,a:0,vx:0,vy:0,va:0},hold={on:false,x:0,y:0,tx:0,ty:0,moved:0};
+let energy=0,armed=true,shakes=0,jolt={x:0,y:0},imp=0,lastWish=-1,quiet=0;
+function kick(p){const s=Math.random()<.5?-1:1;G.vx+=s*900*p;G.vy-=500*p;G.va+=s*3.2*p;imp=7}
+function step(dt,t){
+  const lim=Math.min(W,H)*.3,ovx=G.vx,ovy=G.vy;
+  const tx=hold.on?Math.max(-lim,Math.min(lim,hold.tx)):0,ty=hold.on?Math.max(-lim,Math.min(lim*.35,hold.ty)):0;
+  const k=hold.on?520:210,c=hold.on?30:13;
+  if(imp>0){imp-=dt*9;G.vx+=Math.sin(t*34)*260*Math.max(0,imp/7)}
+  G.vx+=((tx-G.x)*k-G.vx*c)*dt;G.vy+=((ty-G.y)*k-G.vy*c)*dt;
+  const ta=hold.on?G.vx*.00022+G.x*.0009:0;G.va+=((ta-G.a)*190-G.va*11)*dt;
+  G.x+=G.vx*dt;G.y+=G.vy*dt;G.a+=G.va*dt;G.a=Math.max(-.5,Math.min(.5,G.a));
+  if(!hold.on&&G.y>0){G.y=0;G.vy*=-.3}
+  let ax=(G.vx-ovx)/dt/S+jolt.x,ay=(G.vy-ovy)/dt/S+jolt.y;jolt.x=jolt.y=0;
+  const am=Math.hypot(ax,ay),cap=9000;if(am>cap){ax*=cap/am;ay*=cap/am}
+  const A=Math.min(am,cap);
+  energy=Math.max(0,energy*Math.exp(-dt*1.5)+Math.max(0,A-1500)*dt*.00125);
+  if(energy>1&&armed){armed=false;shakes++;nextWish()}
+  if(energy<.25)armed=true;
+  const stir=A>1500?Math.min(1,(A-1500)/4000):0,sa=Math.sin(-G.a),ca=Math.cos(G.a);
+  for(const f of F){
+    if(f.rest){
+      if(stir&&Math.random()<stir*dt*26){f.rest=0;f.vx=rnd(-170,170)-ax*.03;f.vy=rnd(-620,-180)*(.5+stir)}
+      else if(f.rest===1&&Math.random()<dt*.022){f.rest=0;f.x=CX+rnd(-190,190);f.y=CY-Math.sqrt(RG*RG-(f.x-CX)**2)+4;f.vx=0;f.vy=10}
+      else continue;
+    }
+    const drag=1.7,sw=Math.min(1,energy);
+    const n1=Math.sin(f.y*.021+t*1.9+f.ph),n2=Math.cos(f.x*.019-t*1.6+f.ph);
+    f.vx+=(-ax*.34*(.6+f.z*.4)+sa*f.fall*drag+n1*(16+sw*520)-f.vx*drag)*dt;
+    f.vy+=(-ay*.34*(.6+f.z*.4)+ca*f.fall*drag+n2*(6+sw*480)-f.vy*drag)*dt;
+    const oy=f.y;f.x+=f.vx*dt;f.y+=f.vy*dt;f.a+=f.va*dt;
+    const dx=f.x-CX,dy=f.y-CY,q=Math.hypot(dx,dy),R=RG-f.r;
+    if(q>R){const nx=dx/q,ny=dy/q,v=f.vx*nx+f.vy*ny;f.x=CX+nx*R;f.y=CY+ny*R;if(v>0){f.vx-=1.5*v*nx;f.vy-=1.5*v*ny}}
+    const fl=floorY(f.x,f.z);
+    if(f.y>fl){f.y=fl;if(sw>.45)f.vy=-Math.abs(f.vy)*.5-rnd(0,260)*sw;else{f.rest=1;f.vx=f.vy=0}continue}
+    // some flakes stay on hair and shoulders
+    if(f.cling&&f.vy>0&&sw<.3){const i=f.x/4,h=TOP[i|0];if(h&&i>50&&i<147){const e=h+2+f.z*5;if(oy<=e&&f.y>e){f.y=e;f.rest=2;f.vx=f.vy=0}}}
+  }
+}
+function flake(f){
+  if(f.star){const s=f.r*4.2;g.save();g.translate(f.x,f.y);g.rotate(f.a);g.globalAlpha=.9;g.drawImage(star,-s/2,-s/2,s,s);g.restore()}
+  else{const v=Math.min(2.2,Math.hypot(f.vx,f.vy)/420);g.globalAlpha=.62+f.z*.38;
+    if(v>.35&&!f.rest){g.save();g.translate(f.x,f.y);g.rotate(Math.atan2(f.vy,f.vx));g.drawImage(sprite,-f.r*(1+v),-f.r,f.r*2*(1+v),f.r*2);g.restore()}
+    else g.drawImage(sprite,f.x-f.r,f.y-f.r,f.r*2,f.r*2)}
+}
+const air=[];for(let i=0;i<46;i++)air.push({x:Math.random(),y:Math.random(),r:rnd(.8,2.4),v:rnd(14,34),p:rnd(0,7)});
+function draw(t,dt){
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.drawImage(bg,0,0);g.setTransform(D,0,0,D,0,0);
+  for(const s of air){s.y+=s.v*dt/H;if(s.y>1)s.y=0;g.globalAlpha=.45;g.drawImage(sprite,s.x*W+Math.sin(t*.6+s.p)*14-s.r,s.y*H-s.r,s.r*2,s.r*2)}
+  // contact shadow
+  const up=Math.max(0,-G.y);g.globalAlpha=Math.max(.15,.6-up/260);g.save();g.translate(OX+G.x,OY+2*S);g.scale(1,.1);const sh=g.createRadialGradient(0,0,180*S,0,0,(345+up*.3)*S);sh.addColorStop(0,'#1c1830');sh.addColorStop(1,'#1c183000');g.fillStyle=sh;g.beginPath();g.arc(0,0,(345+up*.3)*S,0,7);g.fill();g.restore();
+  g.globalAlpha=1;g.translate(OX+G.x,OY+G.y);g.rotate(G.a);g.scale(S,S);g.translate(-PX,-PY);
+  g.drawImage(globe,0,0,720,718);
+  g.save();g.beginPath();g.arc(CX,CY,RG+4,0,7);g.clip();
+  for(const f of F)if(f.z<.5&&f.rest!==2)flake(f);
+  g.globalAlpha=1;g.drawImage(front,0,0,720,718);
+  for(const f of F)if(f.z>=.5||f.rest===2)flake(f);
+  // lantern flicker and glass shine
+  g.globalCompositeOperation='lighter';g.globalAlpha=.20+.06*Math.sin(t*7)+.04*Math.sin(t*17.3);
+  let k=g.createRadialGradient(575,445,0,575,445,120);k.addColorStop(0,'#ffb050');k.addColorStop(1,'#ffb05000');g.fillStyle=k;g.fillRect(455,325,240,240);
+  g.globalAlpha=.2;k=g.createRadialGradient(205,140,0,205,140,120);k.addColorStop(0,'#fff');k.addColorStop(1,'#ffffff00');g.fillStyle=k;g.fillRect(80,20,250,250);
+  g.restore();g.globalAlpha=1;
+}
+let wt;
+function nextWish(){
+  let i;if(lastWish<0)i=0;else do i=Math.random()*WISHES.length|0;while(i===lastWish);lastWish=i;
+  wishEl.style.opacity=0;clearTimeout(wt);wt=setTimeout(()=>{wishEl.textContent=WISHES[i];wishEl.style.opacity=1},900);
+  if(navigator.vibrate)try{navigator.vibrate(25)}catch(e){}
+}
+// music
+let want=true;try{want=localStorage.getItem('shar-music')!=='0'}catch(e){}
+const label=()=>mb.setAttribute('aria-pressed',want);label();
+function play(){if(want&&au.paused&&!document.hidden)au.play().catch(()=>{})}
+mb.onclick=()=>{want=!want;label();want?play():au.pause();try{localStorage.setItem('shar-music',want?'1':'0')}catch(e){};tilt()};
+document.addEventListener('visibilitychange',()=>document.hidden?au.pause():started&&play());
+let started=false;
+// shaking the phone itself (iPhone asks for permission once)
+let asked=false,px,py,pz;
+function onMotion(e){const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+  if(px!==undefined){const dx=a.x-px,dy=a.y-py,m=Math.hypot(dx,dy,a.z-pz);if(m>7){const s=Math.min(m,30)*240;jolt.x+=Math.sign(dx||1)*s*.8;jolt.y-=Math.sign(dy||1)*s*.6;G.vx+=dx*16;G.vy-=Math.abs(dy)*9;G.va+=dx*.05;energy+=m*.011}}
+  px=a.x;py=a.y;pz=a.z}
+function tilt(){if(asked)return;asked=true;const M=window.DeviceMotionEvent;if(!M)return;
+  if(M.requestPermission)M.requestPermission().then(r=>{if(r==='granted')addEventListener('devicemotion',onMotion)}).catch(()=>{asked=false});
+  else addEventListener('devicemotion',onMotion)}
+cv.addEventListener('pointerdown',e=>{if(hold.on)return;hold.on=true;hold.id=e.pointerId;hold.x=e.clientX-G.x;hold.y=e.clientY-G.y;hold.tx=G.x;hold.ty=G.y;hold.moved=0;hold.sx=e.clientX;hold.sy=e.clientY;cv.classList.add('hold');try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!hold.on||e.pointerId!==hold.id)return;hold.tx=e.clientX-hold.x;hold.ty=e.clientY-hold.y;hold.moved=Math.max(hold.moved,Math.hypot(e.clientX-hold.sx,e.clientY-hold.sy))});
+const up=e=>{if(!hold.on||e.pointerId!==hold.id)return;hold.on=false;cv.classList.remove('hold');if(e.type==='pointerup'){started=true;play();if(hold.moved<8)kick(1);tilt()}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{if(e.code==='Space'&&document.activeElement!==mb){e.preventDefault();started=true;play();if(!e.repeat)kick(1)}});
+addEventListener('resize',resize);resize();
+let last=performance.now();
+function loop(n){let dt=Math.min(.05,(n-last)/1000);last=n;const t=n/1000;if(dt>0){const k=Math.ceil(dt/.009);for(let i=0;i<k;i++)step(dt/k,t+i*dt/k)}draw(t,dt);requestAnimationFrame(loop)}
+Promise.all([globe.decode(),front.decode()]).catch(()=>{}).then(()=>requestAnimationFrame(loop));
+window.__s=()=>({energy,shakes,rest:F.filter(f=>f.rest).length,hair:F.filter(f=>f.rest===2).length,bad:F.filter(f=>!isFinite(f.x+f.y)||Math.hypot(f.x-CX,f.y-CY)>RG+2).length,play:!au.paused,t:au.currentTime});
+</script></body></html>
